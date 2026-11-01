@@ -124,7 +124,6 @@ function initRedmineWysiwygEditor(element) {
       (jstEditor.closest('#add_comment_form').length === 0);
   };
 
-  // For Redmine Issue Template plugin 1.1.0+
   var overrideIssueTemplatePluginMethods = function(rwe) {
     if (typeof ISSUE_TEMPLATE === 'undefined') return;
 
