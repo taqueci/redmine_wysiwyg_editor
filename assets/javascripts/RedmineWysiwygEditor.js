@@ -872,6 +872,9 @@ RedmineWysiwygEditor.prototype._setVisualContent = function() {
       .replace(/<a href="#(?!note-\d+).+?>.+<\/a>/g, '');
   };
 
+  // Until the preview is loaded, an empty editor says nothing about the source
+  self._visualContent = '';
+
   $.ajax({
     type: 'POST',
     url: self._previewUrl,
@@ -887,6 +890,7 @@ RedmineWysiwygEditor.prototype._setVisualContent = function() {
       });
 
       self._editor.setContent(doc.body.innerHTML);
+      self._visualContent = self._editor.getContent();
     }
   });
 };
@@ -961,12 +965,16 @@ RedmineWysiwygEditor.prototype._setTextContent = function() {
 
   var html = self._editor.getContent();
 
-  if(html) {
+  // Empty content clears the source only if there was something to delete:
+  // iOS fires blur before the content is loaded, and a source that has only
+  // comments looks empty.
+  if (html || self._visualContent) {
     var text = (self._format === 'textile') ?
         self._toTextTextile(html) :
         self._toTextMarkdown(html);
 
     self._jstEditorTextArea.val(text);
+    self._visualContent = html;
   }
 };
 
