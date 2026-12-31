@@ -1,4 +1,103 @@
 suite('Redmine WYSIWYG Editor', function() {
+  suite('Saving visual content', function() {
+    var rwe;
+    var editor;
+    var content;
+
+    // Opens the visual editor as if Redmine had returned this preview,
+    // or had not answered yet
+    var load = function(preview) {
+      var $ = require('jquery');
+      var ajax = $.ajax;
+
+      $.ajax = function(options) {
+        if (preview !== undefined) options.success(preview);
+      };
+
+      try { rwe._setVisualContent(); } finally { $.ajax = ajax; }
+    };
+
+    setup(function() {
+      var $ = require('jquery');
+      var init = tinymce.init;
+      var block = $('<div><div><textarea>Original text</textarea></div></div>');
+
+      content = '';
+      rwe = new RedmineWysiwygEditor(block.children(), null);
+      editor = new tinymce.util.EventDispatcher();
+      editor.getContent = function() { return content; };
+      editor.setContent = function(html) { content = html; };
+
+      tinymce.init = function(options) {
+        rwe._editor = editor;
+        rwe._defaultMode = {
+          get: function() { return 'text'; },
+          set: function() {}
+        };
+        options.init_instance_callback(editor);
+      };
+
+      try { rwe.init(); } finally { tinymce.init = init; }
+      rwe._mode = 'visual';
+    });
+
+    test('Deleting all text clears the textarea', function() {
+      load('<p>Original text</p>');
+      content = '';
+      editor.dispatch('blur');
+
+      assert.equal(rwe._jstEditorTextArea.val(), '');
+    });
+
+    test('Deleting all Markdown text on iOS clears the textarea', function() {
+      rwe.setFormat('common_mark');
+      rwe._iOS = true;
+      load('<p>Original text</p>');
+      content = '';
+      editor.dispatch('focusout');
+
+      assert.equal(rwe._jstEditorTextArea.val(), '');
+    });
+
+    test('Deleting newly typed text clears the textarea', function() {
+      content = '<p>New text</p>';
+      editor.dispatch('blur');
+      assert.equal(rwe._jstEditorTextArea.val(), 'New text');
+
+      content = '';
+      editor.dispatch('blur');
+      assert.equal(rwe._jstEditorTextArea.val(), '');
+    });
+
+    test('An iOS blur before the preview is loaded keeps the source', function() {
+      rwe._iOS = true;
+      load();
+      editor.dispatch('focusout');
+
+      assert.equal(rwe._jstEditorTextArea.val(), 'Original text');
+    });
+
+    test('A source that looks empty is kept', function() {
+      // For example, a source that has only a comment
+      load('');
+      editor.dispatch('blur');
+
+      assert.equal(rwe._jstEditorTextArea.val(), 'Original text');
+    });
+
+    test('A blur while the next preview is loading keeps the new source', function() {
+      load('<p>Original text</p>');
+      content = '';
+      editor.dispatch('blur');
+
+      rwe._jstEditorTextArea.val('New source');
+      load();
+      editor.dispatch('blur');
+
+      assert.equal(rwe._jstEditorTextArea.val(), 'New source');
+    });
+  });
+
   suite('Textile', function() {
     var rwe;
 
@@ -23,7 +122,10 @@ suite('Redmine WYSIWYG Editor', function() {
 
       rwe._jstEditorTextArea =
         $('<textarea>').val('"link":http://example.com<notextile></notextile> #1');
-      rwe._editor = {setContent: function(html) { result.html = html; }};
+      rwe._editor = {
+        getContent: function() { return result.html; },
+        setContent: function(html) { result.html = html; }
+      };
 
       try { rwe._setVisualContent(); } finally { $.ajax = ajax; }
 
